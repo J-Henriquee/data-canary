@@ -1,0 +1,41 @@
+services:
+  canary-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${CANARY_DB_NAME:?}
+      POSTGRES_USER: ${CANARY_DB_USER:?}
+      POSTGRES_PASSWORD: ${CANARY_DB_PASSWORD:?}
+    ports:
+      - "${CANARY_DB_PORT:?}:5432"
+    volumes:
+      - canary-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  target-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${TARGET_DB_NAME:?}
+      POSTGRES_USER: ${TARGET_DB_USER:?}
+      POSTGRES_PASSWORD: ${TARGET_DB_PASSWORD:?}
+      TARGET_DB_RO_USER: ${TARGET_DB_RO_USER:?}
+      TARGET_DB_RO_PASSWORD: ${TARGET_DB_RO_PASSWORD:?}
+    ports:
+      - "${TARGET_DB_PORT:?}:5432"
+    volumes:
+      - target-db-data:/var/lib/postgresql/data
+      - ./scripts/init-target-db.sql:/docker-entrypoint-initdb.d/init-target-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  canary-db-data:
+  target-db-data:

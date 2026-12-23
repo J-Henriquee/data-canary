@@ -49,15 +49,15 @@ def test_builds_connection_urls(valid_env: dict[str, str]) -> None:
 
     assert (
         settings.canary_db_url.get_secret_value()
-        == "postgresql://canary_user:canary_fake_password@localhost:5432/canary_test"
+        == "postgresql+psycopg://canary_user:canary_fake_password@localhost:5432/canary_test"
     )
     assert (
         settings.target_db_url.get_secret_value()
-        == "postgresql://target_admin:target_fake_password@localhost:5433/target_test"
+        == "postgresql+psycopg://target_admin:target_fake_password@localhost:5433/target_test"
     )
     assert (
         settings.target_db_ro_url.get_secret_value()
-        == "postgresql://target_ro:ro_p%40ss%3Afake@localhost:5433/target_test"
+        == "postgresql+psycopg://target_ro:ro_p%40ss%3Afake@localhost:5433/target_test"
     )
 
 

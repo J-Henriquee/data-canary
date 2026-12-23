@@ -18,7 +18,7 @@ def _build_postgres_url(
     encoded_password = quote(password.get_secret_value(), safe="")
     encoded_db = quote(database, safe="")
     return SecretStr(
-        f"postgresql://{encoded_user}:{encoded_password}@{host}:{port}/{encoded_db}"
+        f"postgresql+psycopg://{encoded_user}:{encoded_password}@{host}:{port}/{encoded_db}"
     )
 
 

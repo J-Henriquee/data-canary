@@ -6,14 +6,27 @@ Proposta mínima das tabelas do `canary-db` (observabilidade) e do `target-db` (
 
 ## 1. `canary-db` (banco interno do Canary)
 
-### `monitored_assets`
-> Cadastra cada tabela do banco alvo vigiada pelo Canary, identificando sua localização, dono e status de monitoramento.
+### `sources`
+> Cadastra cada fonte de dados monitorada pelo Canary, mantendo apenas uma referência lógica de conexão (sem senhas em texto puro).
 
 | Coluna | Tipo | Chave / Restrição |
 |---|---|---|
 | `id` | `BIGINT` | `PK` (identity) |
-| `schema_name` | `TEXT` | `NOT NULL`, `UNIQUE (schema_name, table_name)` |
-| `table_name` | `TEXT` | `NOT NULL`, `UNIQUE (schema_name, table_name)` |
+| `name` | `TEXT` | `NOT NULL`, `UNIQUE` |
+| `source_type` | `TEXT` | `NOT NULL` (ex.: `postgres`) |
+| `connection_ref` | `TEXT` | `NOT NULL` (referência de configuração sem senha em texto puro) |
+| `is_active` | `BOOLEAN` | `NOT NULL`, default `TRUE` |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, default `NOW()` |
+
+### `monitored_assets`
+> Cadastra cada tabela monitorada pertencente a uma fonte (`sources` 1:N), identificando sua localização, dono e status de monitoramento.
+
+| Coluna | Tipo | Chave / Restrição |
+|---|---|---|
+| `id` | `BIGINT` | `PK` (identity) |
+| `source_id` | `BIGINT` | `FK -> sources(id)`, `NOT NULL` |
+| `schema_name` | `TEXT` | `NOT NULL`, `UNIQUE (source_id, schema_name, table_name)` |
+| `table_name` | `TEXT` | `NOT NULL`, `UNIQUE (source_id, schema_name, table_name)` |
 | `owner` | `TEXT` | `NOT NULL` |
 | `is_active` | `BOOLEAN` | `NOT NULL`, default `TRUE` |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, default `NOW()` |

@@ -1,0 +1,43 @@
+checks:
+  - name: raw_processos_freshness
+    type: freshness
+    schema_name: raw
+    table_name: processos_raw
+    column: ingested_at
+    max_age_hours: 24
+
+  - name: raw_processos_row_count
+    type: row_count
+    schema_name: raw
+    table_name: processos_raw
+    min_rows: 100
+
+  - name: raw_processos_tribunal_null_rate
+    type: null_rate
+    schema_name: raw
+    table_name: processos_raw
+    column: tribunal
+    max_null_pct: 5.0
+
+  - name: raw_processos_numero_uniqueness
+    type: uniqueness
+    schema_name: raw
+    table_name: processos_raw
+    column: numero_processo
+
+  - name: raw_processos_schema
+    type: schema
+    schema_name: raw
+    table_name: processos_raw
+    expected_columns:
+      ingestion_id: bigint
+      numero_processo: text
+      tribunal: text
+      ingested_at: timestamp with time zone
+
+  - name: raw_processos_tribunal_nulo_sql
+    type: sql
+    schema_name: raw
+    table_name: processos_raw
+    query: SELECT COUNT(*) FROM raw.processos_raw WHERE tribunal IS NULL
+    max_value: 0

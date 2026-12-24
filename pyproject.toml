@@ -9,7 +9,9 @@ description = "Observabilidade e qualidade de dados."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "pydantic>=2.0,<3.0",
     "pydantic-settings>=2.0",
+    "PyYAML>=6.0,<7.0",
     "sqlalchemy>=2.0,<3.0",
     "psycopg[binary]>=3.2,<4.0",
     "alembic>=1.13,<2.0",

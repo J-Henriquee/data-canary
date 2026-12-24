@@ -32,15 +32,15 @@ Proposta mínima das tabelas do `canary-db` (observabilidade) e do `target-db` (
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, default `NOW()` |
 
 ### `checks`
-> Define cada regra de qualidade configurada para um ativo (volume, freshness, nulos ou duplicados) e seus parâmetros de avaliação.
+> Define cada regra de qualidade configurada para um ativo (`freshness`, `row_count`, `null_rate`, `uniqueness`, `schema`, `sql`) e seus parâmetros de avaliação.
 
 | Coluna | Tipo | Chave / Restrição |
 |---|---|---|
 | `id` | `BIGINT` | `PK` (identity) |
 | `asset_id` | `BIGINT` | `FK -> monitored_assets(id)`, `NOT NULL` |
 | `name` | `TEXT` | `NOT NULL`, `UNIQUE (asset_id, name)` |
-| `check_type` | `TEXT` | `NOT NULL` (`volume`, `freshness`, `nulls`, `duplicates`) |
-| `column_name` | `TEXT` | `NULL` (obrigatória para `freshness`, `nulls`, `duplicates`) |
+| `check_type` | `TEXT` | `NOT NULL` (`freshness`, `row_count`, `null_rate`, `uniqueness`, `schema`, `sql`) |
+| `column_name` | `TEXT` | `NULL` (obrigatória para `freshness`, `null_rate`, `uniqueness`) |
 | `params` | `JSONB` | `NOT NULL`, default `'{}'` (limiares, janela da baseline) |
 | `schedule` | `TEXT` | `NOT NULL` (intervalo ou expressão cron) |
 | `is_active` | `BOOLEAN` | `NOT NULL`, default `TRUE` |

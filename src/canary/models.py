@@ -188,6 +188,7 @@ class Incident(Base):
         Index(
             "ix_incidents_open_check_id",
             "check_id",
+            unique=True,
             postgresql_where=text("status = 'open'"),
         ),
     )

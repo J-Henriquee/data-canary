@@ -34,3 +34,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = [
+    "integration: testes de integração contra os containers PostgreSQL reais (canary-db e target-db).",
+]

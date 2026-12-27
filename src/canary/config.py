@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     target_db_ro_user: str = Field(min_length=1)
     target_db_ro_password: SecretStr
 
+    # Chave de API opcional (exigida nos endpoints protegidos da FastAPI)
+    canary_api_key: SecretStr | None = None
+
+    @field_validator("canary_api_key", mode="before")
+    @classmethod
+    def _empty_api_key_as_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator(
         "canary_db_password",
         "target_db_password",

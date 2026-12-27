@@ -22,7 +22,7 @@ ENV_VARS = {
 @pytest.fixture
 def valid_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     """Configura variáveis simuladas isoladas do ambiente real e do .env."""
-    for key in (*ENV_VARS, "CANARY_DB_HOST", "TARGET_DB_HOST"):
+    for key in (*ENV_VARS, "CANARY_DB_HOST", "TARGET_DB_HOST", "CANARY_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     for key, value in ENV_VARS.items():
         monkeypatch.setenv(key, value)
@@ -115,3 +115,19 @@ def test_custom_hosts_override_defaults(
     assert "@canary-db:5432/" in settings.canary_db_url.get_secret_value()
     assert "@target-db:5433/" in settings.target_db_url.get_secret_value()
     assert "@target-db:5433/" in settings.target_db_ro_url.get_secret_value()
+
+
+def test_optional_canary_api_key_handling(
+    valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert Settings(_env_file=None).canary_api_key is None
+
+    monkeypatch.setenv("CANARY_API_KEY", "   ")
+    assert Settings(_env_file=None).canary_api_key is None
+
+    monkeypatch.setenv("CANARY_API_KEY", "super-secret-api-key")
+    settings = Settings(_env_file=None)
+    assert settings.canary_api_key is not None
+    assert settings.canary_api_key.get_secret_value() == "super-secret-api-key"
+    assert "super-secret-api-key" not in repr(settings)
+    assert "super-secret-api-key" not in str(settings)

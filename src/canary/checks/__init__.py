@@ -1,5 +1,6 @@
-"""Definições de schemas e carregamento de checks em YAML."""
+"""Definições de schemas, carregamento de YAML e execução de checks."""
 
+from canary.checks.executor import CheckResult, CheckStatus, run_check
 from canary.checks.loader import load_checks_config
 from canary.checks.schemas import (
     BaseCheck,
@@ -15,7 +16,9 @@ from canary.checks.schemas import (
 
 __all__ = [
     "BaseCheck",
+    "CheckResult",
     "CheckSpec",
+    "CheckStatus",
     "ChecksConfig",
     "FreshnessCheck",
     "NullRateCheck",
@@ -24,4 +27,5 @@ __all__ = [
     "SqlCheck",
     "UniquenessCheck",
     "load_checks_config",
+    "run_check",
 ]

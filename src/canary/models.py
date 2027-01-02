@@ -155,6 +155,11 @@ class CheckRun(Base):
 
     __tablename__ = "check_runs"
     __table_args__ = (
+        UniqueConstraint(
+            "check_id",
+            "scheduled_for",
+            name="uq_check_runs_check_id_scheduled_for",
+        ),
         Index("ix_check_runs_check_id_executed_at_desc", "check_id", desc("executed_at")),
     )
 
@@ -169,6 +174,10 @@ class CheckRun(Base):
         nullable=False,
         default=_utcnow,
         server_default=text("now()"),
+    )
+    scheduled_for: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     status: Mapped[str] = mapped_column(Text, nullable=False)
     metric_value: Mapped[float | None] = mapped_column(Double, nullable=True)

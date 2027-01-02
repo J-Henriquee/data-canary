@@ -24,6 +24,7 @@ from canary.connectors.base import ColumnInfo, Connector, TableRef
 from canary.models import Base, Check, CheckRun, Incident, MonitoredAsset, Source
 from canary.service import (
     record_check_result,
+    reserve_scheduled_run,
     run_config_and_persist,
     sync_config_to_db,
 )
@@ -310,6 +311,37 @@ def test_run_config_and_persist_executes_and_commits(db_session: Session) -> Non
     assert all(r.status == "fail" for r in results)
     assert db_session.scalar(select(func.count()).select_from(CheckRun)) == 2
     assert db_session.scalar(select(func.count()).select_from(Incident)) == 2
+
+
+def test_reserve_scheduled_run_is_idempotent(db_session: Session) -> None:
+    synced = sync_config_to_db(db_session, _sample_config())
+    check_record = synced["raw_processos_row_count"]
+
+    window_1 = datetime(2027, 1, 1, 21, 0, tzinfo=UTC)
+    window_2 = datetime(2027, 1, 1, 22, 0, tzinfo=UTC)
+
+    # 1ª reserva na window_1 vence e cria 1 linha
+    first = reserve_scheduled_run(db_session, check_record.id, window_1)
+    assert first is not None
+    assert first.check_id == check_record.id
+    assert first.status == "running"
+
+    # 2ª reserva na mesma window_1 sofre ON CONFLICT DO NOTHING -> None
+    duplicate = reserve_scheduled_run(db_session, check_record.id, window_1)
+    assert duplicate is None
+
+    # Janela diferente cria nova linha normalmente
+    second = reserve_scheduled_run(db_session, check_record.id, window_2)
+    assert second is not None
+    assert second.id != first.id
+
+    db_session.commit()
+    total = db_session.scalar(
+        select(func.count())
+        .select_from(CheckRun)
+        .where(CheckRun.check_id == check_record.id)
+    )
+    assert total == 2
 
 
 # --- Testes da CLI Typer (cli.py) ---

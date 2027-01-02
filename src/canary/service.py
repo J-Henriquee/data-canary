@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from canary.checks.executor import CheckResult
@@ -188,6 +190,50 @@ def record_check_result(
         return run_record, open_incident
 
     return run_record, None
+
+
+def reserve_scheduled_run(
+    session: Session,
+    check_id: int,
+    scheduled_for: datetime,
+    *,
+    now: datetime | None = None,
+    status: str = "running",
+) -> CheckRun | None:
+    """Reserva de forma idempotente uma execução para a janela `(check_id, scheduled_for)`.
+
+    Usa `INSERT ... ON CONFLICT (check_id, scheduled_for) DO NOTHING RETURNING id`
+    para que o banco de dados decida atomicamente qual instância venceu a disputa.
+    Retorna o `CheckRun` criado se esta instância reservou a janela, ou `None` se
+    a janela já existia.
+    """
+    scheduled_utc = _normalize_utc(scheduled_for)
+    executed_at = _normalize_utc(now)
+
+    bind = session.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else "postgresql"
+    insert_fn = sqlite_insert if dialect_name == "sqlite" else pg_insert
+
+    stmt = (
+        insert_fn(CheckRun)
+        .values(
+            check_id=check_id,
+            scheduled_for=scheduled_utc,
+            executed_at=executed_at,
+            status=status,
+            metric_value=None,
+            baseline_value=None,
+            duration_ms=0,
+            details=None,
+        )
+        .on_conflict_do_nothing(index_elements=["check_id", "scheduled_for"])
+        .returning(CheckRun.id)
+    )
+
+    run_id = session.execute(stmt).scalar_one_or_none()
+    if run_id is None:
+        return None
+    return session.get(CheckRun, run_id)
 
 
 def run_config_and_persist(

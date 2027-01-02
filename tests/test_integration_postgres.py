@@ -5,11 +5,11 @@ Para executar com os containers no ar e seed/alembic aplicados:
     .venv/bin/pytest -v -m integration
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
@@ -18,8 +18,8 @@ from canary.config import Settings
 from canary.connectors.base import TableRef
 from canary.connectors.postgres import PostgresConnector
 from canary.db import create_canary_engine, create_target_engine
-from canary.models import Check, Incident, MonitoredAsset, Source
-from canary.service import record_check_result
+from canary.models import Check, CheckRun, Incident, MonitoredAsset, Source
+from canary.service import record_check_result, reserve_scheduled_run
 
 pytestmark = pytest.mark.integration
 
@@ -158,6 +158,71 @@ def test_canary_db_record_check_result_and_unique_open_incident_index() -> None:
                     assert resolved is not None
                     assert resolved.status == "resolved"
                     assert resolved.resolved_at is not None
+            finally:
+                tx.rollback()
+    finally:
+        engine.dispose()
+
+
+def test_canary_db_reserve_scheduled_run_on_conflict_do_nothing() -> None:
+    """Valida INSERT ... ON CONFLICT DO NOTHING real no Postgres para (check_id, scheduled_for)."""
+    engine = create_canary_engine(Settings())
+    try:
+        with engine.connect() as conn:
+            tx = conn.begin()
+            try:
+                with Session(bind=conn) as session:
+                    suffix = uuid4().hex[:8]
+                    source = Source(
+                        name=f"it_sched_src_{suffix}",
+                        source_type="postgres",
+                        connection_ref="TARGET_DB_RO_URL",
+                    )
+                    session.add(source)
+                    session.flush()
+
+                    asset = MonitoredAsset(
+                        source_id=source.id,
+                        schema_name="raw",
+                        table_name=f"it_sched_tbl_{suffix}",
+                        owner="it-test",
+                    )
+                    session.add(asset)
+                    session.flush()
+
+                    check = Check(
+                        asset_id=asset.id,
+                        name=f"it_sched_chk_{suffix}",
+                        check_type="row_count",
+                        column_name=None,
+                        params={"min_rows": 100},
+                        schedule="0 * * * *",
+                    )
+                    session.add(check)
+                    session.flush()
+
+                    window_1 = datetime(2027, 1, 1, 21, 0, tzinfo=UTC)
+                    window_2 = window_1 + timedelta(hours=1)
+
+                    first = reserve_scheduled_run(session, check.id, window_1)
+                    assert first is not None
+                    assert first.id is not None
+
+                    # Segunda tentativa na mesma janela retorna None sem levantar erro
+                    duplicate = reserve_scheduled_run(session, check.id, window_1)
+                    assert duplicate is None
+
+                    # Janela distinta cria normalmente
+                    second = reserve_scheduled_run(session, check.id, window_2)
+                    assert second is not None
+                    assert second.id != first.id
+
+                    total = session.scalar(
+                        select(func.count())
+                        .select_from(CheckRun)
+                        .where(CheckRun.check_id == check.id)
+                    )
+                    assert total == 2
             finally:
                 tx.rollback()
     finally:
